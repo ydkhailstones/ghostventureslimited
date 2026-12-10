@@ -24,10 +24,13 @@ Cloudflare Pages
 Keep the folder structure intact when copying the files into GitHub.
 The screenshot uploaded with the request was a browser error screenshot, not the requested anime character drinking from a cup. The original profile picture is preserved until the correct image is supplied.
 
-CONTACT FORM: FILES AND VOICE NOTES
+CONTACT FORM: FILES AND VOICE NOTES (VERCEL)
 - Visitors can attach files and record voice notes in the contact card (assets/js/contact.js).
-- "Send by email" delivers them through functions/api/contact.js (Cloudflare Pages Function + Resend).
-  Setup: Cloudflare Pages > Settings > Environment variables > add RESEND_API_KEY
-  (optional: CONTACT_TO, CONTACT_FROM). Redeploy after adding it.
-- Without that key (or on Vercel), phones use the share sheet to send the files to WhatsApp or email;
-  desktops open the app with the text and offer the files to save and attach.
+- Files upload straight to Vercel Blob (api/upload.js); the WhatsApp message, X DM or email then carries tap-to-open links.
+- "Send by email" also goes through api/contact.js, which emails you via Resend.
+Setup on Vercel:
+  1. Project > Storage > Create a Blob store (public) and connect it to this project. The token is added automatically.
+  2. Project > Settings > Environment Variables: add RESEND_API_KEY (free at resend.com; sign up with the Gmail that should receive messages).
+     Optional: CONTACT_TO, CONTACT_FROM.
+  3. Redeploy. The repo needs package.json at its root (included) so Vercel installs @vercel/blob.
+If uploads are unavailable, the form falls back to the share sheet or manual attaching.

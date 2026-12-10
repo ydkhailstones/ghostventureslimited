@@ -54,8 +54,9 @@ recb.onclick=async()=>{
  }catch(err){say("Microphone access was blocked. Allow the microphone in your browser and try again.",true)}
 };
 
-/* sending */
-const bodyText=()=>{const f=new FormData(fm);return`Hello Hailstones, I'm ${f.get("n")}.\nReason: ${f.get("r")}\n\n${f.get("m")}`};
+/* sending: upload to Vercel Blob, then put tap-to-open links in the message */
+const bodyText=(links)=>{const f=new FormData(fm);let t=`Hello Hailstones, I'm ${f.get("n")}.\nReason: ${f.get("r")}\n\n${f.get("m")}`;
+ if(links&&links.length)t+="\n\nVoice notes and files:\n"+links.map(l=>`${l.name}: ${l.url}`).join("\n");return t};
 function downloads(msg){
  const n=say(msg);
  items.forEach(it=>{const a=document.createElement("a");a.href=it.url;a.download=it.file.name;a.textContent="Save "+(it.voice?"voice note":it.file.name);n.append(document.createElement("br"),a)});
@@ -65,29 +66,48 @@ async function share(){
  if(navigator.canShare&&navigator.canShare({files})){try{await navigator.share({files,text:bodyText(),title:"Message for Hailstones"});return true}catch(e){if(e&&e.name==="AbortError")return true}}
  return false;
 }
+async function uploadAll(){
+ const {upload}=await import("https://esm.sh/@vercel/blob@0.27.0/client");
+ const out=[];let i=0;
+ for(const it of items){i++;say(`Uploading ${i} of ${items.length}…`);
+  const safe=it.file.name.replace(/[^\w.\-]+/g,"-");
+  const r=await upload("contact/"+safe,it.file,{access:"public",handleUploadUrl:"/api/upload",contentType:it.file.type||undefined});
+  out.push({name:it.voice?"Voice note":it.file.name,url:r.url,size:it.file.size});
+ }
+ return out;
+}
+const clearAll=()=>{items.forEach(i=>URL.revokeObjectURL(i.url));items=[];draw();fm.reset()};
 fm.addEventListener("submit",async e=>{
  if(!items.length||e.defaultPrevented)return;          /* validation failed in main.js, or nothing attached */
  e.preventDefault();e.stopImmediatePropagation();
  const via=(e.submitter&&e.submitter.dataset.v)||"em",ok=fm.querySelector(".ok");if(ok)ok.remove();
  const btn=e.submitter;if(btn)btn.disabled=true;
+ let links=null;
+ try{links=await uploadAll()}catch(_){links=null}
  try{
-  if(via==="em"){
-   const d=new FormData(fm);d.delete("files");items.forEach(i=>d.append("files",i.file,i.file.name));
-   let sent=false;
-   try{const r=await fetch("/api/contact",{method:"POST",body:d});sent=r.ok}catch(_){}
-   if(sent){say("Sent. Hailstones received your message and your attachments.");items.forEach(i=>URL.revokeObjectURL(i.url));items=[];draw();fm.reset();return}
+  if(!links){ /* uploads unavailable: fall back to share sheet / manual attach */
    if(await share())return;
    const f=new FormData(fm);
-   location.href=`mailto:ydkhailstones@gmail.com?subject=${encodeURIComponent(f.get("r")+" | Enquiry for Hailstones")}&body=${encodeURIComponent(bodyText())}`;
-   downloads("Your email app opened with the text. Email links cannot carry attachments, so save the items below and attach them there.");
+   if(via==="em")location.href=`mailto:ydkhailstones@gmail.com?subject=${encodeURIComponent(f.get("r")+" | Enquiry for Hailstones")}&body=${encodeURIComponent(bodyText())}`;
+   else if(via==="wa")window.open(`https://wa.me/${WA_NUM}?text=${encodeURIComponent(bodyText())}`,"_blank","noopener");
+   else{try{await navigator.clipboard.writeText(bodyText())}catch(_){}window.open(X_URL,"_blank","noopener")}
+   downloads("Upload is not available right now, so the text was sent without the files. Save the items below and attach them in the chat or email.");
+   return;
+  }
+  const text=bodyText(links);
+  if(via==="em"){
+   const f=new FormData(fm);let sent=false;
+   try{const r=await fetch("/api/contact",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({n:f.get("n"),r:f.get("r"),m:f.get("m"),links})});sent=r.ok}catch(_){}
+   if(sent){say("Sent. Hailstones received your message with your voice note and files.");clearAll();return}
+   location.href=`mailto:ydkhailstones@gmail.com?subject=${encodeURIComponent(f.get("r")+" | Enquiry for Hailstones")}&body=${encodeURIComponent(text)}`;
+   say("Your email app opened with the message and links to your files. Press send there.");
   }else if(via==="wa"){
-   if(await share())return;
-   window.open(`https://wa.me/${WA_NUM}?text=${encodeURIComponent(bodyText())}`,"_blank","noopener");
-   downloads("WhatsApp opened with your text. Save the items below, then attach them in the chat.");
+   window.open(`https://wa.me/${WA_NUM}?text=${encodeURIComponent(text)}`,"_blank","noopener");
+   say("WhatsApp opened with your message and links to your files. Press send there.");
   }else{
-   try{await navigator.clipboard.writeText(bodyText())}catch(_){}
+   try{await navigator.clipboard.writeText(text)}catch(_){}
    window.open(X_URL,"_blank","noopener");
-   downloads("Message copied. Paste it into the X DM and attach the items below.");
+   say("Message and links copied. Paste them into the X DM and send.");
   }
  }finally{if(btn)btn.disabled=false}
 });
