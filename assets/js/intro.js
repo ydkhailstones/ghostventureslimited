@@ -1,0 +1,1 @@
+(()=>{const r=document.documentElement,s=document.getElementById("stage");if(!s)return;const f=()=>r.classList.toggle("in-intro",scrollY<s.offsetHeight+40);addEventListener("scroll",f,{passive:true});addEventListener("resize",f);f()})();
