@@ -1,7 +1,7 @@
 // Vercel function: POST /api/contact  (JSON: {n, r, m, links:[{name,url,size}]})
 // Emails the message and tap-to-open links to the uploaded voice notes and files, through Resend.
 // Environment variables (Vercel > Settings > Environment Variables):
-//   RESEND_API_KEY (required)   CONTACT_TO (optional, default ydkhailstones@gmail.com)   CONTACT_FROM (optional)
+//   RESEND_API_KEY (required)   CONTACT_TO (optional, default iamhailstones@gmail.com)   CONTACT_FROM (optional)
 // Note: with Resend's default sender (onboarding@resend.dev), mail can only go to the address your Resend account was created with.
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -19,7 +19,7 @@ export default async function handler(req, res) {
     headers: { authorization: "Bearer " + process.env.RESEND_API_KEY, "content-type": "application/json" },
     body: JSON.stringify({
       from: process.env.CONTACT_FROM || "Hailstones Site <onboarding@resend.dev>",
-      to: [process.env.CONTACT_TO || "ydkhailstones@gmail.com"],
+      to: [process.env.CONTACT_TO || "iamhailstones@gmail.com"],
       subject: `${r} | Enquiry from ${n}`,
       html: `<p><b>${esc(n)}</b> wrote via the website.</p><p><b>Reason:</b> ${esc(r)}</p><p style="white-space:pre-wrap">${esc(m)}</p>` + (list ? `<p><b>Voice notes and files:</b></p><ul>${list}</ul>` : "")
     })
